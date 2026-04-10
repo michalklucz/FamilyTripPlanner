@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Family Travel Event Finder</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #f5f5f0; color: #1a1a1a; min-height: 100vh; padding: 2rem 1rem; }
+  h1 { font-size: 1.4rem; font-weight: 600; margin-bottom: 0.25rem; }
+  .subtitle { font-size: 0.9rem; color: #666; margin-bottom: 1.5rem; }
+  .app { max-width: 680px; margin: 0 auto; }
+  .card { background: #fff; border: 1px solid #e5e5e0; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }
+  label { font-size: 13px; color: #666; display: block; margin-bottom: 5px; }
+  select, input[type=date] {
+    width: 100%; padding: 8px 10px; border: 1px solid #ddd; border-radius: 8px;
+    font-size: 14px; background: #fff; color: #1a1a1a; appearance: auto;
+  }
+  select:focus, input[type=date]:focus { outline: 2px solid #378ADD; outline-offset: 1px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .section-title { font-size: 12px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
+  .hobby-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+  .hobby-btn {
+    background: #f5f5f0; border: 1px solid #e0e0da; border-radius: 8px;
+    padding: 8px 10px; font-size: 13px; cursor: pointer; color: #555; text-align: left;
+  }
+  .hobby-btn.selected { background: #E6F1FB; border-color: #85B7EB; color: #0C447C; font-weight: 500; }
+  .search-btn {
+    background: #1a1a1a; color: #fff; border: none; border-radius: 8px;
+    padding: 12px 20px; font-size: 14px; font-weight: 500; cursor: pointer; width: 100%;
+  }
+  .search-btn:hover { background: #333; }
+  .search-btn:disabled { background: #999; cursor: not-allowed; }
+  .result-item { border-bottom: 1px solid #f0f0ea; padding: 12px 0; }
+  .result-item:last-child { border-bottom: none; }
+  .result-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .result-desc { font-size: 13px; color: #555; margin-bottom: 6px; line-height: 1.5; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 6px; margin-right: 5px; }
+  .badge-blue { background: #E6F1FB; color: #0C447C; }
+  .badge-green { background: #EAF3DE; color: #3B6D11; }
+  .badge-amber { background: #FAEEDA; color: #854F0B; }
+  .loading { text-align: center; color: #888; font-size: 14px; padding: 2rem 0; }
+  .spinner {
+    display: inline-block; width: 18px; height: 18px;
+    border: 2px solid #ddd; border-top-color: #378ADD;
+    border-radius: 50%; animation: spin 0.7s linear infinite;
+    vertical-align: middle; margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error { color: #A32D2D; font-size: 14px; background: #FCEBEB; border-radius: 8px; padding: 10px 14px; }
+  .api-key-row { margin-bottom: 14px; }
+  .api-key-row input[type=password] {
+    width: 100%; padding: 8px 10px; border: 1px solid #ddd; border-radius: 8px;
+    font-size: 14px; font-family: monospace;
+  }
+  .api-key-note { font-size: 11px; color: #999; margin-top: 4px; }
+  @media (max-width: 500px) { .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Family Travel Event Finder</h1>
+  <p class="subtitle">Find kid-friendly activities across European cities</p>
+
+  <div class="card">
+    <p class="section-title">Anthropic API key</p>
+    <div class="api-key-row">
+      <input type="password" id="api-key" placeholder="sk-ant-..." autocomplete="off">
+      <p class="api-key-note">Your key is used only in your browser and never stored or sent anywhere else.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="section-title">Destination</p>
+    <div class="grid-2">
+      <div>
+        <label>City</label>
+        <select id="city">
+          <option value="">Select a city...</option>
+          <optgroup label="Western Europe">
+            <option>Amsterdam</option><option>Barcelona</option><option>Berlin</option>
+            <option>Brussels</option><option>Lisbon</option><option>London</option>
+            <option>Madrid</option><option>Paris</option><option>Rome</option><option>Vienna</option>
+          </optgroup>
+          <optgroup label="Northern Europe">
+            <option>Copenhagen</option><option>Helsinki</option><option>Oslo</option><option>Stockholm</option>
+          </optgroup>
+          <optgroup label="Central &amp; Eastern Europe">
+            <option>Budapest</option><option>Krakow</option><option>Prague</option><option>Warsaw</option>
+          </optgroup>
+          <optgroup label="Southern Europe">
+            <option>Athens</option><option>Florence</option><option>Naples</option><option>Valencia</option>
+          </optgroup>
+        </select>
+      </div>
+      <div>
+        <label>Child's age</label>
+        <select id="age">
+          <option value="">Select age...</option>
+          <option value="toddler">Toddler (1–3)</option>
+          <option value="preschool">Pre-school (4–5)</option>
+          <option value="child">Child (6–9)</option>
+          <option value="preteen">Pre-teen (10–12)</option>
+          <option value="teen">Teenager (13–17)</option>
+        </select>
+      </div>
+    </div>
+
+    <p class="section-title">Travel dates</p>
+    <div class="grid-2" style="margin-bottom:14px;">
+      <div><label>From</label><input type="date" id="date-from"></div>
+      <div><label>To</label><input type="date" id="date-to"></div>
+    </div>
+
+    <p class="section-title">Hobbies &amp; interests</p>
+    <div class="hobby-grid" id="hobby-grid"></div>
+  </div>
+
+  <button class="search-btn" id="search-btn" onclick="findEvents()">Find events</button>
+  <div id="results" style="margin-top:1rem;"></div>
+</div>
+
+<script>
+const hobbies = [
+  {id:'nature',label:'Nature & animals'},{id:'museums',label:'Museums'},
+  {id:'sports',label:'Sports & games'},{id:'art',label:'Arts & crafts'},
+  {id:'science',label:'Science & tech'},{id:'history',label:'History & castles'},
+  {id:'food',label:'Food & cooking'},{id:'music',label:'Music & theatre'},
+  {id:'water',label:'Water & beaches'},{id:'theme-parks',label:'Theme parks'},
+  {id:'cinema',label:'Cinema & shows'},{id:'outdoors',label:'Hiking & cycling'},
+];
+
+const selected = new Set();
+const grid = document.getElementById('hobby-grid');
+hobbies.forEach(h => {
+  const btn = document.createElement('button');
+  btn.className = 'hobby-btn';
+  btn.textContent = h.label;
+  btn.onclick = () => {
+    if (selected.has(h.id)) { selected.delete(h.id); btn.classList.remove('selected'); }
+    else { selected.add(h.id); btn.classList.add('selected'); }
+  };
+  grid.appendChild(btn);
+});
+
+const today = new Date().toISOString().split('T')[0];
+document.getElementById('date-from').value = today;
+const later = new Date(); later.setDate(later.getDate() + 7);
+document.getElementById('date-to').value = later.toISOString().split('T')[0];
+
+async function findEvents() {
+  const apiKey = document.getElementById('api-key').value.trim();
+  const city = document.getElementById('city').value;
+  const age = document.getElementById('age').value;
+  const from = document.getElementById('date-from').value;
+  const to = document.getElementById('date-to').value;
+  const hobbiesList = Array.from(selected).map(id => hobbies.find(h => h.id === id)?.label).join(', ');
+
+  if (!apiKey) { showError('Please enter your Anthropic API key.'); return; }
+  if (!city || !age || !from || !to) { showError('Please fill in city, age, and travel dates.'); return; }
+  if (!selected.size) { showError('Please select at least one hobby or interest.'); return; }
+
+  const ageLabel = {toddler:'toddler (age 1–3)',preschool:'pre-school child (age 4–5)',
+    child:'child (age 6–9)',preteen:'pre-teen (age 10–12)',teen:'teenager (age 13–17)'}[age];
+
+  document.getElementById('results').innerHTML = '<div class="loading"><span class="spinner"></span>Finding events for your family…</div>';
+  document.getElementById('search-btn').disabled = true;
+
+  const prompt = `You are a family travel assistant. A parent is visiting ${city} with a ${ageLabel} from ${from} to ${to}. The child's interests are: ${hobbiesList}.
+
+Generate 5 realistic family-friendly events or activities in ${city} suited to this age and interests. For each provide:
+- name (concise event name)
+- description (one sentence)
+- cost (Free / Budget €1–20 / Mid €20–50 / Premium €50+)
+- ageTag (e.g. "Ages 6–9")
+- interestTag (one hobby from the list)
+
+Respond ONLY with a JSON array, no markdown, no preamble.
+[{"name":"...","description":"...","cost":"...","ageTag":"...","interestTag":"..."}]`;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-opus-4-5',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.error?.message || `API error ${resp.status}`);
+    }
+
+    const data = await resp.json();
+    const text = data.content.map(b => b.text || '').join('');
+    const clean = text.replace(/```json|```/g, '').trim();
+    const events = JSON.parse(clean);
+
+    const costClass = c => c.startsWith('Free') ? 'badge-green' : c.startsWith('Budget') ? 'badge-blue' : 'badge-amber';
+
+    let html = `<div class="card"><p class="section-title">${events.length} suggested activities in ${city}</p>`;
+    events.forEach(e => {
+      html += `<div class="result-item">
+        <p class="result-title">${e.name}</p>
+        <p class="result-desc">${e.description}</p>
+        <span class="badge badge-green">${e.interestTag}</span>
+        <span class="badge badge-blue">${e.ageTag}</span>
+        <span class="badge ${costClass(e.cost)}">${e.cost}</span>
+      </div>`;
+    });
+    html += '</div>';
+    document.getElementById('results').innerHTML = html;
+  } catch (err) {
+    showError('Error: ' + err.message);
+  } finally {
+    document.getElementById('search-btn').disabled = false;
+  }
+}
+
+function showError(msg) {
+  document.getElementById('results').innerHTML = `<p class="error">${msg}</p>`;
+}
+</script>
+</body>
+</html>
